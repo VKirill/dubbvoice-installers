@@ -1,0 +1,11 @@
+bin/
+obj/
+publish/
+*.exe
+*.dll
+*.pak
+*.bin
+*.vcdiff
+*.zip
+.DS_Store
+__pycache__/

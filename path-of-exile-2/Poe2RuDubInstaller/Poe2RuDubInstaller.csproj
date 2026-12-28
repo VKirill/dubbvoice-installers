@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>PathOfExile2_RuDub_DUBBVOICE</AssemblyName>
+    <ApplicationIcon>..\..\assets\dubbvoice.ico</ApplicationIcon>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <Version>2.0.0</Version>
+    <Company>DUBBVOICE (dubbvoice.ru)</Company>
+    <Product>Path of Exile 2 — Русская озвучка DUBBVOICE</Product>
+    <Description>Установщик любительской русской озвучки Path of Exile 2 (диалоги и видеоролики) от студии DUBBVOICE</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\assets\dubbvoice.ico" Link="assets\dubbvoice.ico" />
+    <Resource Include="..\..\assets\dubbvoice_logo.png" Link="assets\dubbvoice_logo.png" />
+    <Resource Include="..\..\assets\voxy_hero.png" Link="assets\voxy_hero.png" />
+    <Resource Include="..\..\assets\voxy_avatar.png" Link="assets\voxy_avatar.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="native\xdelta3.exe" Condition="Exists('native\xdelta3.exe')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="native\ooz.dll" Condition="Exists('native\ooz.dll')">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Always</CopyToPublishDirectory>
+      <Link>ooz.dll</Link>
+    </Content>
+  </ItemGroup>
+</Project>
