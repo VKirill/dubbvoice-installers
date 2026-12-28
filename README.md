@@ -71,6 +71,43 @@ Output: `publish\Hades_RuDub_DUBBVOICE.exe`.
 
 ---
 
+## 4. Silver Pines ([installer source](silver-pines/SilverPinesRuDubInstaller/))
+
+The installer targets Steam build `27470357` (Windows x64). It verifies the original FMOD bank and two localization bundles against [embedded checksums](silver-pines/SilverPinesRuDubInstaller/original-checksums.json), backs them up in `_RuDubBackup`, and verifies each patched file before replacing the original. Use the same package for rollback. See the [player instructions](silver-pines/LICENSE_PLAYER.txt).
+
+This repository contains source code only. To run the installer, the matching `installer_manifest.json` and `patches/` directory must be beside the executable. No game files, audio, manifests or patches are supplied here.
+
+### Default TEST build (.NET 10 SDK, PowerShell)
+
+Run from the repository root. **Even `-c Release` builds TEST by default.** It accepts only a test manifest (`silver-pines-vcdiff-test-1`).
+
+```powershell
+$project = '.\silver-pines\SilverPinesRuDubInstaller'
+dotnet publish $project -c Release -r win-x64 --self-contained true -o .\publish\test
+```
+
+Output: `publish\test\SilverPines_RuDub_DUBBVOICE_TEST.exe`.
+
+### Player build (1.0, approved manifest required)
+
+Use the original, unedited manifest from the reviewed release package. Verify its SHA-256 against the independently approved **manifest** digest, not the hash of the archive, the executable or the QA report. Do not generate the expected digest from the file being checked.
+
+```powershell
+$project = '.\silver-pines\SilverPinesRuDubInstaller'
+$manifest = Read-Host 'Path to the approved installer_manifest.json'
+$expected = (Read-Host 'Approved manifest SHA-256').Trim().ToLowerInvariant()
+$digest = (Get-FileHash -LiteralPath $manifest -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+if ($digest -cne $expected) { throw 'Manifest SHA-256 mismatch' }
+$metadata = Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+if ($metadata.format -cne 'silver-pines-vcdiff-1' -or $metadata.version -cne '1.0' -or
+    $metadata.report_sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'Not a release manifest' }
+dotnet publish $project -c Release -r win-x64 --self-contained true -p:SilverPinesRelease=true -p:ReleaseManifestSha256=$digest -o .\publish\player
+```
+
+Output: `publish\player\SilverPines_RuDub_DUBBVOICE.exe`. The player build checks the embedded digest against the exact manifest bytes at startup of each patch operation. Changing the manifest requires a new review and rebuild.
+
+---
+
 ## License
 
 Installer source code in this repository is licensed under the **MIT License** (see [LICENSE](LICENSE)).
