@@ -37,7 +37,8 @@ def build_one_bundle(args_tuple):
         return None
     patch_file = f"{name}.vcdiff"
     patch_p = os.path.join(patches_dir, patch_file)
-    subprocess.check_call([xdelta, "-e", "-f", f"-{level}", "-s", orig_p, patched_p, patch_p])
+    # The default application header exposes local production paths to players.
+    subprocess.check_call([xdelta, "-e", "-A", "-f", f"-{level}", "-s", orig_p, patched_p, patch_p])
 
     # Verify round-trip decode
     verify_p = patch_p + ".verify"
@@ -62,7 +63,7 @@ def main():
     ap.add_argument("--patched-dir", required=True)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--xdelta", default="xdelta3")
-    ap.add_argument("--version", default="1.0.0-drama3")
+    ap.add_argument("--version", default="1.0.0")
     ap.add_argument("--clips", type=int, default=0)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--level", type=int, default=6)
@@ -90,7 +91,6 @@ def main():
 
     manifest = {
         "game": "Disco Elysium: The Final Cut",
-        "model": "Fish Audio Drama 3",
         "version": args.version,
         "total_dubbed_clips": args.clips,
         "bundles": bundles,
