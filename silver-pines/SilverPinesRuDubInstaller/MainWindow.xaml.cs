@@ -21,10 +21,15 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-#if PLAYER_BUILD
+#if PINNED_TEST
+        TxtEdition.Text = "ТЕСТ 2.0 · STEAM 27470357";
+        TxtSubtitle.Text = "Только для отдельной копии игры. Проверка озвучки и модуля обновлений.";
+#elif PLAYER_BUILD
         Title = "DUBBVOICE · Русская озвучка Silver Pines";
-        TxtEdition.Text = "v1.0 · STEAM 27470357";
-        TxtSubtitle.Text = "Сначала закройте игру. Установщик сохранит копии исходных файлов.";
+        TxtEdition.Text = $"v{Patcher.ReleaseVersion} · STEAM 27470357";
+        TxtSubtitle.Text = Patcher.MenuSha256 == null
+            ? "Сначала закройте игру. Установщик сохранит копии исходных файлов."
+            : "Закройте игру. Вместе с озвучкой установится модуль обновлений в меню.";
         TxtFolder.Text = "ПАПКА ИГРЫ";
         TxtWarning.Visibility = Visibility.Visible;
         TxtLegal.Height = 78;
@@ -90,7 +95,12 @@ public partial class MainWindow : Window
 
     private async void BtnUninstall_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "Вернуть исходную озвучку и текст Silver Pines?", "DUBBVOICE",
+        string question = "Вернуть исходную озвучку и текст Silver Pines?";
+#if PLAYER_BUILD || PINNED_TEST
+        if (Patcher.MenuSha256 != null)
+            question = "Удалить модуль обновлений и вернуть исходную озвучку и текст Silver Pines?";
+#endif
+        if (MessageBox.Show(this, question, "DUBBVOICE",
             MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
             await Run(Mode.SilentUninstall);
     }
@@ -118,13 +128,21 @@ public partial class MainWindow : Window
         {
             ShowProgress(0, "Проверка версии Silver Pines");
             var result = await Task.Run(() => Patcher.Run(root, AppContext.BaseDirectory, mode,
-                (p, t) => Dispatcher.Invoke(() => ShowProgress(p, t))));
+                (p, t) => Dispatcher.Invoke(() => ShowProgress(p, t)),
+                () => Dispatcher.Invoke(() => MessageBox.Show(this,
+                    "Для меню обновлений нужен BepInEx 6.0.0-be.794. Скачать его с builds.bepinex.dev (40,5 МБ)?\n\n" +
+                    "Установщик проверит архив перед распаковкой. Для установки без сети положите bep.zip рядом с установщиком.",
+                    "DUBBVOICE · Загрузка BepInEx", MessageBoxButton.YesNo, MessageBoxImage.Question,
+                    MessageBoxResult.No) == MessageBoxResult.Yes)));
             ShowProgress(100, result.State switch
             {
                 "original" => "Оригиналы и пакет изменений проверены.",
                 "installed" => "Озвучка установлена. Файлы проверены.",
                 _ => "Оригиналы восстановлены и проверены."
             });
+            if (result.SavedRuntime != null)
+                MessageBox.Show(this, $"Настройки и журналы BepInEx сохранены в папке:\n{result.SavedRuntime}",
+                    "DUBBVOICE · Оригиналы восстановлены", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (UnauthorizedAccessException) when (mode != Mode.VerifyOnly && !IsAdministrator())
         {

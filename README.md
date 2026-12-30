@@ -2,12 +2,7 @@
 
 Open-source Windows WPF installers for free fan-made Russian voiceover mods by **DUBBVOICE** ([dubbvoice.ru](https://dubbvoice.ru/)).
 
-All installers are **strictly local, offline delta patchers**:
-- **Zero network requests / zero telemetry / zero auto-updaters**
-- **No obfuscation, no packers, no runtime code generation**
-- **No administrator privileges required** (unless the game itself is installed in a write-protected folder)
-- **Automatic backup & 1-click rollback** (`_RuDubBackup` with SHA-256 verification before and after patching)
-- **Zero copyrighted game assets** are included in this repository or in any release archive — installers only apply our newly generated Russian voiceover audio / VCDIFF deltas onto the user's legitimate local copy of the game.
+The installers apply patches to a local copy of each game and keep a backup for rollback. **Silver Pines 2.0** can download a verified loader with permission and checks for data updates in the game's main menu. See [Silver Pines](silver-pines/) below for network behavior.
 
 ---
 
@@ -71,13 +66,59 @@ Output: `publish\Hades_RuDub_DUBBVOICE.exe`.
 
 ---
 
-## 4. Silver Pines ([installer source](silver-pines/SilverPinesRuDubInstaller/))
+## 4. Silver Pines 2.0 ([installer source](silver-pines/SilverPinesRuDubInstaller/))
 
-The installer targets Steam build `27470357` (Windows x64). It verifies the original FMOD bank and two localization bundles against [embedded checksums](silver-pines/SilverPinesRuDubInstaller/original-checksums.json), backs them up in `_RuDubBackup`, and verifies each patched file before replacing the original. Use the same package for rollback. See the [player instructions](silver-pines/LICENSE_PLAYER.txt).
+Windows x64, Steam build `27470357`. See [player instructions, license and third-party notices](silver-pines/LICENSE_PLAYER.txt). This directory contains source, checksums and configuration only. It does not contain the game, assembly references, patches, runtime, update payloads or voice files.
 
-This repository contains source code only. To run the installer, the matching `installer_manifest.json` and `patches/` directory must be beside the executable. No game files, audio, manifests or patches are supplied here.
+> [!IMPORTANT]
+> If version 1.0 is installed, restore the original files with its own installer first. Extract the entire 2.0 distribution outside the game directory. Keep that package and the game's `_RuDubBackup` for removal, including after an in-menu update. Do not mix installers, manifests or menu archives from different packages.
 
-### Default TEST build (.NET 10 SDK, PowerShell)
+- The installer checks [four original files](silver-pines/SilverPinesRuDubInstaller/original-checksums.json): two banks and two localization bundles. It verifies the backup, the VCDIFF patches and the resulting files. The 2.0 build also checks the exact manifest and menu archive hashes below.
+- The menu requires BepInEx Unity IL2CPP x64 build 794. The installer asks before downloading the official archive from `builds.bepinex.dev` (40.5 MB). For offline installation, place the same archive beside the installer as `bep.zip`. [Menu.cs](silver-pines/SilverPinesRuDubInstaller/Menu.cs) contains the URL and checksums. Uninstallation does not need this download.
+- The [menu plugin](silver-pines/update-menu/) starts the [update helper](silver-pines/update/) on the main menu. It checks `https://dubbvoice.ru/updates/silver-pines/27470357/latest.json` for newer versions. The player can defer an update. The helper downloads data patches, not executables, and waits for the game to close before applying them.
+
+### Player build (2.0, .NET 10 SDK, PowerShell)
+
+Run from the repository root. Supply the directory containing the extracted 2.0 package when prompted. The expected hashes below refer to the unmodified files, not the distribution ZIP. Leave `menu.zip` intact.
+
+```powershell
+$project = '.\silver-pines\SilverPinesRuDubInstaller'
+$pack = Read-Host 'Directory containing the extracted 2.0 package'
+$manifest = 'e12e75b7affde0ed669e648aaec6b8eebc9fd3d6a7219fee50cb96eefea37ba9'
+$menu = 'f8f90a6daaba529bae8788f5024e64a6eaee20934eb2ccc942077a971e0660f4'
+function Check-FileHash($name, $expected) {
+    $file = Join-Path $pack $name
+    $digest = (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+    if ($digest -cne $expected) { throw "SHA-256 mismatch: $name" }
+}
+Check-FileHash 'installer_manifest.json' $manifest
+Check-FileHash 'menu.zip' $menu
+dotnet publish $project -c Release -r win-x64 --self-contained true -p:SilverPinesRelease=true -p:ReleaseVersion=2.0 "-p:ReleaseManifestSha256=$manifest" "-p:MenuSha256=$menu" -o .\publish\player
+```
+
+Output: `publish\player\SilverPines_RuDub_DUBBVOICE.exe`. To use this build, place it beside the matching `installer_manifest.json`, `LICENSE_FAN_DUB.txt`, `menu.zip` and `patches\` in a separate copy of the package.
+
+<details>
+<summary>Build the update helper and menu plugin separately</summary>
+
+The helper targets .NET 10. The plugin also needs the .NET 6 targeting pack and a local BepInEx directory with `core\` and the `interop\` references generated for your own copy of this Steam build. Do not redistribute those references. The plugin project sets `Private="false"` on them.
+
+```powershell
+$loader = Read-Host 'Local BepInEx directory'
+dotnet publish .\silver-pines\update\Update.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish\helper
+dotnet build .\silver-pines\update-menu\UpdateMenu.csproj -c Release "-p:BepInExDir=$loader" -o .\publish\plugin
+```
+
+For byte comparisons, the helper and plugin also embed the source revision in their informational version. A different checkout can produce different hashes. Use the same SDK (10.0.405) and pass `-p:SourceRevisionId=<revision>` from the corresponding release binary's informational version to both commands when reproducing that build.
+
+The 2.0 menu archive contains the helper, the plugin, a copy of the package manifest and [BepInEx.cfg](silver-pines/BepInEx/config/BepInEx.cfg). Replacing a binary changes the archive hash. A modified archive cannot be substituted in the official package.
+
+</details>
+
+<details>
+<summary>Default TEST build and legacy 1.0 build</summary>
+
+**Default TEST build (.NET 10 SDK, PowerShell)**
 
 Run from the repository root. **Even `-c Release` builds TEST by default.** It accepts only a test manifest (`silver-pines-vcdiff-test-1`).
 
@@ -88,7 +129,7 @@ dotnet publish $project -c Release -r win-x64 --self-contained true -o .\publish
 
 Output: `publish\test\SilverPines_RuDub_DUBBVOICE_TEST.exe`.
 
-### Player build (1.0, approved manifest required)
+**Legacy player build (1.0, approved manifest required)**
 
 Use the original, unedited manifest from the reviewed release package. Verify its SHA-256 against the independently approved **manifest** digest, not the hash of the archive, the executable or the QA report. Do not generate the expected digest from the file being checked.
 
@@ -106,6 +147,8 @@ dotnet publish $project -c Release -r win-x64 --self-contained true -p:SilverPin
 
 Output: `publish\player\SilverPines_RuDub_DUBBVOICE.exe`. The player build checks the embedded digest against the exact manifest bytes at startup of each patch operation. Changing the manifest requires a new review and rebuild.
 
+</details>
+
 ---
 
 ## License
@@ -114,4 +157,4 @@ Installer source code in this repository is licensed under the **MIT License** (
 Third-party open-source tools used during build:
 - **ooz** (`SnosMe/ooz-wasm`, GPLv3)
 - **xdelta3** (`jmacd/xdelta`, Apache-2.0)
-- **VCDiff** (NuGet `VCDiff` 5.1.0, MIT)
+- **VCDiff** (NuGet `VCDiff` 5.1.0, Apache-2.0). See [Silver Pines third-party notices](silver-pines/LICENSE_PLAYER.txt) for the runtime, dependencies and external plugin references.

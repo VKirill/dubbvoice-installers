@@ -25,16 +25,37 @@
   <PropertyGroup Condition="'$(SilverPinesRelease)' == 'true'">
     <AssemblyName>SilverPines_RuDub_DUBBVOICE</AssemblyName>
     <DefineConstants>$(DefineConstants);PLAYER_BUILD</DefineConstants>
-    <Version>1.0.0</Version>
-    <InformationalVersion>1.0.0+$(ReleaseManifestSha256)</InformationalVersion>
-    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ReleaseVersion Condition="'$(ReleaseVersion)' == ''">1.0</ReleaseVersion>
+    <Version>$(ReleaseVersion).0</Version>
     <Product>Silver Pines — Русская озвучка DUBBVOICE</Product>
     <Description>Установщик любительской русской озвучки Silver Pines от студии DUBBVOICE</Description>
   </PropertyGroup>
-  <Target Name="CheckReleaseDigest" BeforeTargets="PrepareForBuild" Condition="'$(SilverPinesRelease)' == 'true'">
-    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(ReleaseManifestSha256)', '^[0-9a-f]{64}$'))"
-           Text="Set ReleaseManifestSha256 from the approved release pack." />
+  <PropertyGroup Condition="'$(SilverPinesTestV2)' == 'true'">
+    <DefineConstants>$(DefineConstants);PINNED_TEST</DefineConstants>
+    <ReleaseVersion>2.0</ReleaseVersion>
+    <Version>2.0.0-test</Version>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(SilverPinesRelease)' == 'true' or '$(SilverPinesTestV2)' == 'true'">
+    <InformationalVersion>$(Version)+$(ReleaseManifestSha256)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <Target Name="CheckReleaseDigest" BeforeTargets="PrepareForBuild"
+          Condition="'$(SilverPinesRelease)' == 'true' or '$(SilverPinesTestV2)' == 'true'">
+    <Error Condition="'$(SilverPinesTestV2)' == 'true' and ('$(SilverPinesRelease)' == 'true' or '$(ReleaseVersion)' != '2.0' or '$(MenuSha256)' == '')"
+           Text="SilverPinesTestV2 requires MenuSha256 and cannot be combined with a release." />
+    <Error Condition="'$(ReleaseVersion)' != '1.0' and '$(ReleaseVersion)' != '2.0'"
+           Text="ReleaseVersion must be 1.0 or 2.0." />
+    <Error Condition="'$(MenuSha256)' != '' and ('$(ReleaseVersion)' != '2.0' or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(MenuSha256)', '\A[0-9a-f]{64}\z')))"
+           Text="Only 2.0 supports MenuSha256. Supply the lowercase SHA-256 of menu.zip." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(ReleaseManifestSha256)', '\A[0-9a-f]{64}\z'))"
+           Text="Set ReleaseManifestSha256 from the selected pack." />
   </Target>
+
+  <ItemGroup Condition="'$(SilverPinesRelease)' == 'true' or '$(SilverPinesTestV2)' == 'true'">
+    <AssemblyMetadata Include="ReleaseVersion" Value="$(ReleaseVersion)" />
+    <EmbeddedResource Include="bepinex-794.tsv" LogicalName="bepinex-794.tsv" Condition="'$(MenuSha256)' != ''" />
+    <AssemblyMetadata Include="MenuSha256" Value="$(MenuSha256)" Condition="'$(MenuSha256)' != ''" />
+  </ItemGroup>
 
   <ItemGroup>
     <Resource Include="..\..\assets\dubbvoice.ico" Link="assets\dubbvoice.ico" />
