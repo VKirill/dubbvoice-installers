@@ -473,7 +473,27 @@ public static class Bundles2Patcher
             {
                 staleBackupReset = true;
                 onProgress?.Invoke(1, 100, $"Обнаружено обновление игры (build {prevBuildId} → {currentBuildId}): сброс устаревшего _RuDubBackup...");
+                // Preserve clean video backups across bundle-only Steam updates
+                string vidBakTmp = Path.Combine(gameDir, "_RuDubBackup_vidtmp");
+                string vidBakOrig = Path.Combine(backupDir, VideoPatcher.VideoBackupSubdir);
+                string vidChkOrig = Path.Combine(backupDir, VideoPatcher.VideoBackupChecksumsFile);
+                bool savedVids = false;
+                if (Directory.Exists(vidBakOrig) && File.Exists(vidChkOrig))
+                {
+                    if (Directory.Exists(vidBakTmp)) Directory.Delete(vidBakTmp, recursive: true);
+                    Directory.CreateDirectory(vidBakTmp);
+                    Directory.Move(vidBakOrig, Path.Combine(vidBakTmp, VideoPatcher.VideoBackupSubdir));
+                    File.Move(vidChkOrig, Path.Combine(vidBakTmp, VideoPatcher.VideoBackupChecksumsFile));
+                    savedVids = true;
+                }
                 Directory.Delete(backupDir, recursive: true);
+                if (savedVids)
+                {
+                    Directory.CreateDirectory(backupDir);
+                    Directory.Move(Path.Combine(vidBakTmp, VideoPatcher.VideoBackupSubdir), vidBakOrig);
+                    File.Move(Path.Combine(vidBakTmp, VideoPatcher.VideoBackupChecksumsFile), vidChkOrig);
+                    Directory.Delete(vidBakTmp, recursive: true);
+                }
             }
         }
 
@@ -558,6 +578,43 @@ public static class Bundles2Patcher
                 bundleFiles[bIdx] = lst;
             }
             lst.Add((recOff, hash, fOff, fSize));
+        }
+
+        // Upgrade guard (e.g. v2.0 -> v2.1): restore any previously-backed-up bundles that are no longer
+        // patched by the new version so live files on disk match the clean _.index.bin offsets byte-for-byte.
+        var activeBundleRels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (int bIdx in bundlesToPatch)
+            activeBundleRels.Add(bundleNames[bIdx].Replace('/', Path.DirectorySeparatorChar) + ".bundle.bin");
+
+        var obsoleteBackedUp = new List<string>();
+        foreach (var kv in checksums)
+        {
+            string relKey = kv.Key;
+            if (relKey.Equals("_.index.bin", StringComparison.OrdinalIgnoreCase)) continue;
+            string normRel = relKey.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+            if (!activeBundleRels.Contains(normRel))
+                obsoleteBackedUp.Add(relKey);
+        }
+        foreach (string relKey in obsoleteBackedUp)
+        {
+            string normRel = relKey.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+            string bakPath = Path.Combine(backupDir, normRel);
+            string livePath = Path.Combine(bundlesRoot, normRel);
+            if (File.Exists(bakPath))
+            {
+                string tmp = livePath + ".restore.tmp";
+                File.Copy(bakPath, tmp, overwrite: true);
+                string restoredSha = Sha256File(tmp);
+                if (!string.Equals(restoredSha, checksums[relKey], StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Delete(tmp);
+                    throw new InvalidOperationException($"SHA-256 не совпал при возврате устаревшего бандла {relKey} во время обновления версии.");
+                }
+                File.Move(tmp, livePath, overwrite: true);
+                File.Delete(bakPath);
+            }
+            checksums.Remove(relKey);
+            patchedChecksums.Remove(relKey);
         }
 
         int totalBundles = bundlesToPatch.Count;

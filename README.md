@@ -10,7 +10,7 @@ The installers apply patches to a local copy of each game and keep a backup for 
 
 | Game | Nexus Mods Page | Release Archive | Installer Executable | Executable SHA-256 |
 | --- | --- | --- | --- | --- |
-| **Path of Exile 2** (`v2.0.0`) | [nexusmods.com/pathofexile2/mods/65](https://www.nexusmods.com/pathofexile2/mods/65) | `PathOfExile2_RuDub_DUBBVOICE_v2.0.zip` (`3.27 GB`) | `PathOfExile2_RuDub_DUBBVOICE.exe` | `879058c74d399f5a9aba352429716bcbafc722875d8dd8415bc9173784b0bbb2` |
+| **Path of Exile 2** (`v2.1.0`) | [nexusmods.com/pathofexile2/mods/65](https://www.nexusmods.com/pathofexile2/mods/65) | `PathOfExile2_RuDub_DUBBVOICE_v2.1.zip` (`3.24 GB`) | `PathOfExile2_RuDub_DUBBVOICE.exe` | `c83cc8a74e6ac669773ab2a140098e5a47933cca92c9df11e1b48a1d3c15a22c` |
 | **Hades** (`v1.0.0`) | [nexusmods.com/hades/mods/265](https://www.nexusmods.com/hades/mods/265) | `Hades_RuDub_DUBBVOICE_v1.0.zip` (`914 MB`) | `Hades_RuDub_DUBBVOICE.exe` | `29f73a4d0c1443fc62d796ef6c3aec25c9550ee800508c7747ae90af009cfdbc` |
 | **Disco Elysium: The Final Cut** (`v1.0`) | [nexusmods.com/discoelysium/mods/118](https://www.nexusmods.com/discoelysium/mods/118) | `DUBBVOICE_DiscoElysium_RuDub_v1.0.zip` (`7.49 GB`) | `DiscoElysium_RuDub_DUBBVOICE.exe` | `cf6bb8f6cdd6f3876e53c9a989a15019e5dbb87fbc985a3548dd20dc14e975b8` |
 
