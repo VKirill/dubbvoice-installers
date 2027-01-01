@@ -27,11 +27,14 @@ public static class GameDetector
 
     public static string? SteamBuild(string root)
     {
-        var acf = Path.GetFullPath(Path.Combine(root, "..", "..", "appmanifest_1145360.acf"));
-        if (!File.Exists(acf)) return null;
-        var match = Regex.Match(File.ReadAllText(acf), "\"buildid\"\\s+\"([0-9]+)\"", RegexOptions.IgnoreCase);
-        return match.Success ? match.Groups[1].Value :
-            throw new InvalidDataException("Не удалось определить версию Hades в Steam.");
+        try
+        {
+            var acf = Path.GetFullPath(Path.Combine(root, "..", "..", "appmanifest_1145360.acf"));
+            if (!File.Exists(acf)) return null;
+            var match = Regex.Match(File.ReadAllText(acf), "\"buildid\"\\s+\"([0-9]+)\"", RegexOptions.IgnoreCase);
+            return match.Success ? match.Groups[1].Value : null;
+        }
+        catch { return null; }
     }
 
     public static DetectedGame? FindGameDir()

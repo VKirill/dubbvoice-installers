@@ -27,14 +27,17 @@ public static class GameDetector
 
     public static string? SteamBuild(string root)
     {
-        var acf = Path.GetFullPath(Path.Combine(root, "..", "..", "appmanifest_2333000.acf"));
-        if (!File.Exists(acf)) return null;
-        string data = File.ReadAllText(acf);
-        if (!Regex.IsMatch(data, "\"appid\"\\s+\"2333000\"", RegexOptions.IgnoreCase))
-            throw new InvalidDataException("Проверьте appmanifest_2333000.acf: игра не совпадает.");
-        var match = Regex.Match(data, "\"buildid\"\\s+\"([0-9]+)\"", RegexOptions.IgnoreCase);
-        return match.Success ? match.Groups[1].Value :
-            throw new InvalidDataException("Не удалось определить версию Silver Pines в Steam.");
+        try
+        {
+            var acf = Path.GetFullPath(Path.Combine(root, "..", "..", "appmanifest_2333000.acf"));
+            if (!File.Exists(acf)) return null;
+            string data = File.ReadAllText(acf);
+            if (!Regex.IsMatch(data, "\"appid\"\\s+\"2333000\"", RegexOptions.IgnoreCase))
+                return null;
+            var match = Regex.Match(data, "\"buildid\"\\s+\"([0-9]+)\"", RegexOptions.IgnoreCase);
+            return match.Success ? match.Groups[1].Value : null;
+        }
+        catch { return null; }
     }
 
     public static DetectedGame? FindGameDir()

@@ -90,7 +90,13 @@ internal static class Patcher
         foreach (var (name, value) in metadata)
         {
             var saved = JsonNode.Parse(File.ReadAllBytes(Existing(backup, name)));
-            if (!JsonNode.DeepEquals(saved, JsonSerializer.SerializeToNode(value, Json)))
+            var expected = JsonSerializer.SerializeToNode(value, Json);
+            if (name == "install_meta.json" && saved is JsonObject savedObj && expected is JsonObject expObj)
+            {
+                savedObj.Remove("buildid");
+                expObj.Remove("buildid");
+            }
+            if (!JsonNode.DeepEquals(saved, expected))
                 throw new InvalidDataException($"Резервная копия от другой версии или повреждена: {name}");
         }
         foreach (var f in m.Files)
@@ -173,8 +179,6 @@ internal static class Patcher
         var raw = File.ReadAllBytes(Existing(pack, "installer_manifest.json"));
         var m = Parse(raw);
         string? build = GameDetector.SteamBuild(root);
-        if (build != null && build != m.BuildId)
-            throw new InvalidDataException($"Версия Hades в Steam: {build}. Пакет рассчитан на {m.BuildId}.");
 
         var metadata = new Dictionary<string, object>
         {

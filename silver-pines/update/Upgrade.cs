@@ -22,7 +22,6 @@ internal static partial class Patcher
             throw new InvalidDataException("Не найдена игра.");
         var local = ReleaseData(File.ReadAllBytes(Existing(root, Receipt)));
         string? build = GameDetector.SteamBuild(root);
-        if (build != local.Pack.BuildId) throw new InvalidDataException("Другая сборка Steam.");
         string backup = Existing(root, Backup);
         var meta = Metadata(local.Pack, build, local.Raw);
         if (verify)
@@ -35,7 +34,13 @@ internal static partial class Patcher
         {
             var name = "install_meta.json";
             var saved = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllBytes(Existing(backup, name)));
-            if (!System.Text.Json.Nodes.JsonNode.DeepEquals(saved, JsonSerializer.SerializeToNode(meta[name], Json)))
+            var expected = JsonSerializer.SerializeToNode(meta[name], Json);
+            if (saved is System.Text.Json.Nodes.JsonObject savedObj && expected is System.Text.Json.Nodes.JsonObject expObj)
+            {
+                savedObj.Remove("buildid");
+                expObj.Remove("buildid");
+            }
+            if (!System.Text.Json.Nodes.JsonNode.DeepEquals(saved, expected))
                 throw new InvalidDataException("Установлен другой перевод.");
         }
         return local;
@@ -180,8 +185,8 @@ internal static partial class Patcher
     internal static void Recover(string root) => Exclusive(() =>
     {
         var local = ReleaseData(File.ReadAllBytes(Existing(root, Pending + "/from.json")));
-        if (!GameDetector.IsValidGameDir(root) || GameDetector.SteamBuild(root) != local.Pack.BuildId)
-            throw new InvalidDataException("Сборка Steam изменилась.");
+        if (!GameDetector.IsValidGameDir(root))
+            throw new InvalidDataException("Не найдена игра.");
         CheckBackupOriginals(root, local);
         RecoverCore(root, local);
     });

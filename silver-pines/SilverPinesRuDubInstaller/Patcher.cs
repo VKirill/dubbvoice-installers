@@ -65,15 +65,15 @@ internal static partial class Patcher
         CheckUpdateFormat(m);
 #elif PINNED_TEST
         string version = typeof(Patcher).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
-        if (version != "2.0.0-test+" + Convert.ToHexStringLower(SHA256.HashData(data))
+        if (version != ReleaseVersion + ".0-test+" + Convert.ToHexStringLower(SHA256.HashData(data))
             || m is not { Format: "silver-pines-vcdiff-test-1", Version: null, ReportSha256: null, Files.Length: 4 })
-            throw new InvalidDataException("Для теста 2.0 нужен исходный тестовый пакет из четырёх файлов.");
+            throw new InvalidDataException($"Для теста {ReleaseVersion} нужен исходный тестовый пакет из четырёх файлов.");
 #elif PLAYER_BUILD
         string version = typeof(Patcher).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
         if (version != ReleaseVersion + ".0+" + Convert.ToHexStringLower(SHA256.HashData(data))
             || m is not { Format: "silver-pines-vcdiff-1", ReportSha256: not null }
             || m.Version != ReleaseVersion
-            || (m.Version, m.Files?.Length) is not (("1.0", 3) or ("2.0", 4))
+            || m.Files?.Length != (ReleaseVersion == "1.0" ? 3 : 4)
             || !Regex.IsMatch(m.ReportSha256, @"\A[a-f0-9]{64}\z"))
             throw new InvalidDataException("Пакет не соответствует программе установки. Распакуйте архив заново.");
 #else
@@ -148,7 +148,13 @@ internal static partial class Patcher
         foreach (var (name, value) in metadata)
         {
             var saved = JsonNode.Parse(File.ReadAllBytes(Existing(backup, name)));
-            if (!JsonNode.DeepEquals(saved, JsonSerializer.SerializeToNode(value, Json)))
+            var expected = JsonSerializer.SerializeToNode(value, Json);
+            if (name == "install_meta.json" && saved is JsonObject savedObj && expected is JsonObject expObj)
+            {
+                savedObj.Remove("buildid");
+                expObj.Remove("buildid");
+            }
+            if (!JsonNode.DeepEquals(saved, expected))
                 throw new InvalidDataException($"Резервная копия от другой версии или повреждена: {name}");
         }
         foreach (var f in m.Files)
@@ -280,8 +286,6 @@ internal static partial class Patcher
         var raw = File.ReadAllBytes(Existing(pack, "installer_manifest.json"));
         var m = Parse(raw);
         string? build = GameDetector.SteamBuild(root);
-        if (build != null && build != m.BuildId)
-            throw new InvalidDataException($"Версия Silver Pines в Steam: {build}. Пакет рассчитан на {m.BuildId}.");
 
         string backup = Path.Combine(root, Backup);
         bool hasBackup = Directory.Exists(backup);
@@ -294,7 +298,7 @@ internal static partial class Patcher
         {
             var next = ValidateFiles(JsonSerializer.Deserialize<Manifest>(updated, Json));
             CheckUpdateFormat(next);
-            if (build != m.BuildId || next.Files.Length != m.Files.Length
+            if (next.Files.Length != m.Files.Length
                 || Version.Parse(next.Version!) <= Version.Parse(ReleaseVersion + ".0")
                 || next.Files.Any(f => f.DeltaBytes > 512 * 1024 * 1024 || f.PatchedBytes > 1536 * 1024 * 1024
                     || !m.Files.Any(old => old.Path == f.Path && old.OriginalBytes == f.OriginalBytes
@@ -385,8 +389,6 @@ internal static partial class Patcher
             }
 
             GameDetector.CheckClosed();
-            if (GameDetector.SteamBuild(root) != build)
-                throw new IOException("Версия Steam изменилась во время проверки.");
             if (!hasBackup) Directory.Move(Path.Combine(stage, Backup), backup);
             Commit(root, stage, m, pending, restore, progress, menu);
             if (restore) RemoveBackup(backup, m, metadata.Keys);
